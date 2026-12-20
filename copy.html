@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام التقارير الشهرية - مديرية الشؤون الاجتماعية والعمل بحماة</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo & Tajawal -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'Tajawal', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --brand-primary: #0f120f;
+            --brand-secondary: #223026;
+            --brand-accent: #b8a369;
+            --brand-bg: #f4f5f2;
+        }
+        body {
+            font-family: 'Cairo', 'Tajawal', sans-serif;
+            background-color: var(--brand-bg);
+            color: #0f120f;
+        }
+        .brand-primary-bg {
+            background-color: var(--brand-primary);
+        }
+        .brand-secondary-bg {
+            background-color: var(--brand-secondary);
+        }
+        .brand-accent-text {
+            color: var(--brand-accent);
+        }
+        .brand-accent-border {
+            border-color: var(--brand-accent);
+        }
+        .logo-gold-bar {
+            border-right: 3px solid var(--brand-accent);
+        }
+        .logo-tint-surface {
+            background-color: color-mix(in srgb, var(--brand-accent) 16%, transparent);
+        }
+        /* تنسيقات الطباعة الرسمية */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #0f120f !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-container {
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+            }
+            th, td {
+                border: 1px solid #0f120f !important;
+                padding: 8px !important;
+                font-size: 12px !important;
+            }
+        }
+        .print-only {
+            display: none;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e5e7df;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #9aa096;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--brand-secondary);
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+    <!-- رسالة التنبيه المخصصة -->
+    <div id="toast-container" class="fixed top-5 left-5 z-50 flex flex-col gap-2 no-print"></div>
+
+    <!-- نافذة التأكيد المخصصة -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200 border-t-4 brand-accent-border">
+            <h3 class="text-lg font-bold text-slate-900 mb-2" id="confirm-title">تأكيد الإجراء</h3>
+            <p class="text-slate-600 text-sm mb-6" id="confirm-message">هل أنت متأكد من المتابعة؟</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" id="confirm-cancel" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium text-sm transition">إلغاء</button>
+                <button type="button" id="confirm-ok" class="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 font-medium text-sm transition">تأكيد</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تعديل التقرير -->
+    <div id="edit-report-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 border-t-4 brand-accent-border">
+            <div class="brand-primary-bg text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="text-base font-bold">تعديل بيانات التقرير الشهري</h3>
+                <button type="button" id="close-edit-modal" class="text-slate-300 hover:text-white text-xl font-bold leading-none">&times;</button>
+            </div>
+            <form id="edit-report-form" class="p-6 space-y-4">
+                <input type="hidden" id="edit-report-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="edit-month" class="block text-xs font-bold text-slate-800 mb-1">الشهر</label>
+                        <select id="edit-month" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            <option value="2026-10">تشرين الأول (أكتوبر) 2026</option>
+                            <option value="2026-11">تشرين الثاني (نوفمبر) 2026</option>
+                            <option value="2026-12">كانون الأول (ديسمبر) 2026</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="edit-dept" class="block text-xs font-bold text-slate-800 mb-1">الدائرة</label>
+                        <select id="edit-dept" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"></select>
+                    </div>
+                </div>
+                <div>
+                    <label for="edit-title" class="block text-xs font-bold text-slate-800 mb-1">عنوان التقرير</label>
+                    <input type="text" id="edit-title" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="edit-beneficiaries" class="block text-xs font-bold text-slate-800 mb-1">عدد المستفيدين</label>
+                        <input type="number" id="edit-beneficiaries" min="0" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label for="edit-completion" class="block text-xs font-bold text-slate-800 mb-1">نسبة الإنجاز (%)</label>
+                        <input type="number" id="edit-completion" min="0" max="100" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label for="edit-status" class="block text-xs font-bold text-slate-800 mb-1">الحالة</label>
+                        <select id="edit-status" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            <option value="معتمد">معتمد</option>
+                            <option value="قيد المراجعة">قيد المراجعة</option>
+                            <option value="مكتمل">مكتمل</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label for="edit-notes" class="block text-xs font-bold text-slate-800 mb-1">الملاحظات والمخرجات</label>
+                    <textarea id="edit-notes" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button type="button" id="cancel-edit-modal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg brand-primary-bg text-white text-xs font-bold hover:opacity-95">حفظ التعديلات</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== شاشة تسجيل الدخول ==================== -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 brand-primary-bg">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-amber-500/30">
+            <div class="brand-primary-bg text-white p-6 text-center border-b-4 brand-accent-border">
+                <div class="flex items-center justify-center gap-4">
+                    <div class="brand-logo-slot w-20 h-20 rounded-xl bg-black/30 flex items-center justify-center border border-amber-400/50 shrink-0 overflow-hidden shadow-inner"></div>
+                    <div class="text-right logo-gold-bar pr-3.5">
+                        <h1 class="text-lg font-extrabold leading-snug text-white">مديرية الشؤون الاجتماعية والعمل بحماة</h1>
+                        <p class="text-[11px] font-semibold tracking-wide brand-accent-text mt-0.5" dir="ltr">Hama Directorate of Social Affairs and Labor</p>
+                        <p class="text-slate-300 text-xs mt-1">بوابة إدارة التقارير الشهرية</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6 sm:p-8">
+                <form id="login-form" class="space-y-5">
+                    <div>
+                        <label for="login-username" class="block text-sm font-bold text-slate-900 mb-1.5">اسم المستخدم</label>
+                        <input type="text" id="login-username" required autocomplete="username" placeholder="مثال: admin أو food أو director أو guest" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 transition">
+                    </div>
+                    <div>
+                        <label for="login-password" class="block text-sm font-bold text-slate-900 mb-1.5">كلمة المرور</label>
+                        <input type="password" id="login-password" required autocomplete="current-password" placeholder="أدخل كلمة المرور" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 transition">
+                    </div>
+                    <button type="submit" class="w-full brand-primary-bg hover:opacity-95 text-white font-bold py-2.5 px-4 rounded-lg shadow-md hover:shadow-lg border-b-2 brand-accent-border transition flex items-center justify-center gap-2">
+                        <span>تسجيل الدخول</span>
+                        <svg class="w-4 h-4 rotate-180 brand-accent-text" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path></svg>
+                    </button>
+                </form>
+
+                <div class="mt-5 pt-4 border-t border-slate-200">
+                    <button type="button" id="toggle-demo-creds" class="w-full text-xs font-bold text-slate-800 logo-tint-surface hover:opacity-90 border brand-accent-border rounded-lg py-2 px-3 transition flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4 brand-accent-text" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <span>إظهار / إخفاء بيانات الدخول الافتراضية للتجربة</span>
+                    </button>
+                    <div id="demo-creds-box" class="hidden mt-3 bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right">
+                                <thead>
+                                    <tr class="text-slate-700 border-b border-slate-300">
+                                        <th class="py-1.5 px-2 font-bold">الحساب / الدور</th>
+                                        <th class="py-1.5 px-2 font-bold">المستخدم</th>
+                                        <th class="py-1.5 px-2 font-bold">كلمة المرور</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="demo-creds-tbody" class="divide-y divide-slate-200/80"></tbody>
+                            </table>
+                        </div>
+                        <p class="mt-2 text-[11px] text-slate-500">انقر على أي صف لتعبئة الحقول تلقائياً. يتم تخصيص اللوغو والألوان من داخل الإعدادات بعد الدخول.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== التطبيق الرئيسي ==================== -->
+    <div id="app-screen" class="hidden flex-1 flex flex-col">
+
+        <!-- ترويسة الطباعة الرسمية -->
+        <div class="print-only mb-6 border-b-2 border-slate-900 pb-4">
+            <div class="flex justify-between items-center gap-4">
+                <div class="text-right logo-gold-bar pr-3">
+                    <h2 class="text-base font-bold text-slate-900">الجمهورية العربية السورية</h2>
+                    <h3 class="text-sm font-semibold text-slate-700">وزارة الشؤون الاجتماعية والعمل</h3>
+                    <h3 class="text-sm font-semibold text-slate-900">مديرية الشؤون الاجتماعية والعمل بحماة</h3>
+                </div>
+                <div class="text-center flex flex-col items-center">
+                    <div class="brand-logo-slot print-logo w-20 h-20 rounded-lg border border-slate-900 flex items-center justify-center overflow-hidden brand-primary-bg"></div>
+                    <span class="text-[10px] font-bold mt-1 text-slate-700" dir="ltr">Hama Directorate</span>
+                </div>
+                <div class="text-left text-xs space-y-1">
+                    <p><span class="font-bold">تاريخ الطباعة:</span> <span id="print-date"></span></p>
+                    <p><span class="font-bold">الجهة المستخرجة:</span> <span id="print-user"></span></p>
+                    <p><span class="font-bold">نطاق التقرير:</span> <span id="print-scope"></span></p>
+                </div>
+            </div>
+            <h1 class="text-xl font-bold text-center mt-4 underline underline-offset-4 text-slate-900">التقرير الشهري الموحّد لإنجازات المديرية</h1>
+        </div>
+
+        <!-- الشريط العلوي -->
+        <header class="brand-primary-bg text-white shadow-md border-b-4 brand-accent-border no-print sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="brand-logo-slot w-12 h-11 bg-black/30 rounded-lg flex items-center justify-center border border-amber-400/50 shrink-0 overflow-hidden"></div>
+                    <div class="truncate logo-gold-bar pr-2.5">
+                        <h1 class="text-sm sm:text-base font-bold truncate text-white">مديرية الشؤون الاجتماعية والعمل بحماة</h1>
+                        <p class="text-[10px] sm:text-xs brand-accent-text truncate">نظام التقارير الشهرية والإحصاءات</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="hidden sm:flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-lg border border-amber-400/30">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span id="current-user-badge" class="text-xs font-semibold text-white"></span>
+                    </div>
+                    <button type="button" id="btn-logout" class="bg-black/30 hover:bg-red-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-white/15">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                        <span class="hidden sm:inline">خروج</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- شريط التبويبات والأدوات -->
+        <div class="bg-white border-b border-slate-200 shadow-sm no-print">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 py-2">
+                <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto" id="main-tabs">
+                    <button type="button" data-tab="dashboard" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition logo-tint-surface text-slate-900 border brand-accent-border whitespace-nowrap">
+                        لوحة التحكم والإحصاءات
+                    </button>
+                    <button type="button" data-tab="reports" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 hover:bg-slate-100 whitespace-nowrap">
+                        سجل التقارير الشهرية
+                    </button>
+                    <button type="button" data-tab="new-report" id="tab-btn-new-report" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 hover:bg-slate-100 whitespace-nowrap">
+                        + إدخال تقرير جديد
+                    </button>
+                    <button type="button" data-tab="manage-depts" id="tab-btn-manage-depts" class="hidden tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 hover:bg-slate-100 whitespace-nowrap">
+                        الدوائر والحسابات والصلاحيات
+                    </button>
+                    <button type="button" data-tab="settings" id="tab-btn-settings" class="hidden tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-700 hover:bg-slate-100 whitespace-nowrap">
+                        إعدادات اللوغو والألوان
+                    </button>
+                </nav>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-export-csv" class="inline-flex items-center gap-1.5 brand-secondary-bg hover:opacity-95 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-sm transition">
+                        <svg class="w-4 h-4 brand-accent-text" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        تصدير CSV
+                    </button>
+                    <button type="button" id="btn-print" class="inline-flex items-center gap-1.5 brand-primary-bg hover:opacity-95 brand-accent-text text-xs font-bold px-3 py-2 rounded-lg shadow-sm border brand-accent-border transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                        طباعة رسمية
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- المحتوى الرئيسي -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 print-container">
+
+            <!-- شريط الصلاحيات الحالي للمستخدم -->
+            <div id="permissions-banner" class="mb-4 bg-white rounded-xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
+                <div class="flex items-center gap-2 font-bold text-slate-800">
+                    <span>الدور والصلاحيات الحالية:</span>
+                    <span id="perm-role-badge" class="px-2.5 py-0.5 rounded-full logo-tint-surface border brand-accent-border text-slate-900"></span>
+                </div>
+                <div id="perm-caps-list" class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600"></div>
+            </div>
+
+            <!-- فلاتر البحث العامة -->
+            <div id="filter-bar" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 no-print">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label for="filter-month" class="block text-xs font-bold text-slate-700 mb-1">الشهر</label>
+                        <select id="filter-month" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            <option value="all">جميع الأشهر (الربع الأخير 2026)</option>
+                            <option value="2026-10">تشرين الأول (أكتوبر) 2026</option>
+                            <option value="2026-11">تشرين الثاني (نوفمبر) 2026</option>
+                            <option value="2026-12">كانون الأول (ديسمبر) 2026</option>
+                        </select>
+                    </div>
+                    <div id="filter-dept-wrapper">
+                        <label for="filter-dept" class="block text-xs font-bold text-slate-700 mb-1">الدائرة / القسم</label>
+                        <select id="filter-dept" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            <option value="all">كافة الدوائر والأقسام</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-search" class="block text-xs font-bold text-slate-700 mb-1">بحث في العنوان أو الملاحظات</label>
+                        <input type="text" id="filter-search" placeholder="ابحث عن نشاط أو بيان..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" id="btn-reset-filters" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold py-2.5 px-3 rounded-lg transition">إعادة ضبط</button>
+                        <button type="button" id="btn-reset-demo" class="logo-tint-surface hover:opacity-90 text-slate-900 border brand-accent-border text-xs font-bold py-2.5 px-3 rounded-lg transition" title="استعادة البيانات التجريبية الافتراضية">استعادة التجريبي</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- القسم 1: لوحة التحكم والإحصاءات -->
+            <section id="tab-dashboard" class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 border-r-4 border-r-slate-900">
+                        <p class="text-xs font-bold text-slate-500">إجمالي التقارير المسجلة</p>
+                        <h3 id="kpi-total-reports" class="text-2xl font-extrabold text-slate-900 mt-1">0</h3>
+                        <p class="text-[11px] text-slate-400 mt-2">ضمن نطاق الصلاحيات والفلتر المحدد</p>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 border-r-4 border-r-emerald-700">
+                        <p class="text-xs font-bold text-slate-500">إجمالي المستفيدين</p>
+                        <h3 id="kpi-total-beneficiaries" class="text-2xl font-extrabold text-emerald-800 mt-1">0</h3>
+                        <p class="text-[11px] text-slate-400 mt-2">مجموع الأفراد والأسر المخدومة</p>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 border-r-4 border-r-amber-500">
+                        <p class="text-xs font-bold text-slate-500">متوسط نسبة الإنجاز</p>
+                        <h3 id="kpi-avg-completion" class="text-2xl font-extrabold text-amber-600 mt-1">0%</h3>
+                        <p class="text-[11px] text-slate-400 mt-2">مقارنةً بالأهداف الشهرية المخططة</p>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 border-r-4 border-r-sky-700">
+                        <p class="text-xs font-bold text-slate-500">التقارير المكتملة (معتمدة)</p>
+                        <h3 id="kpi-approved-reports" class="text-2xl font-extrabold text-sky-800 mt-1">0</h3>
+                        <p class="text-[11px] text-slate-400 mt-2">تقارير بحالة مكتمل / معتمد</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                        <h3 class="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                            إجمالي المستفيدين حسب الشهر (2026)
+                        </h3>
+                        <div class="relative h-64 w-full">
+                            <canvas id="chart-monthly"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                        <h3 class="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-700"></span>
+                            توزيع المستفيدين حسب الدائرة
+                        </h3>
+                        <div class="relative h-64 w-full">
+                            <canvas id="chart-dept"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- القسم 2: سجل التقارير الشهرية -->
+            <section id="tab-reports" class="hidden space-y-4">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+                        <h2 class="text-sm font-bold text-slate-900">جدول التقارير الشهرية</h2>
+                        <span id="reports-count-label" class="text-xs font-semibold text-slate-700 bg-white px-2.5 py-1 rounded-full border border-slate-200">0 تقرير</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right text-sm">
+                            <thead class="brand-primary-bg text-white text-xs border-b-2 brand-accent-border">
+                                <tr>
+                                    <th class="py-3 px-4 font-bold">الشهر</th>
+                                    <th class="py-3 px-4 font-bold">الدائرة</th>
+                                    <th class="py-3 px-4 font-bold">عنوان التقرير</th>
+                                    <th class="py-3 px-4 font-bold">المستفيدون</th>
+                                    <th class="py-3 px-4 font-bold">الإنجاز</th>
+                                    <th class="py-3 px-4 font-bold">الحالة</th>
+                                    <th class="py-3 px-4 font-bold no-print">إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reports-table-body" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                    <div id="empty-state" class="hidden p-10 text-center text-slate-500">
+                        <p class="font-bold text-sm">لا توجد تقارير مطابقة للبحث أو الصلاحيات الحالية.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- القسم 3: نموذج إدخال تقرير جديد -->
+            <section id="tab-new-report" class="hidden no-print">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 max-w-3xl mx-auto overflow-hidden">
+                    <div class="brand-primary-bg text-white px-6 py-4 border-b-2 brand-accent-border">
+                        <h2 class="text-base font-bold">نموذج إدخال تقرير شهري جديد</h2>
+                        <p class="text-xs brand-accent-text mt-0.5">متاح للمستخدمين الممنوحين صلاحية إضافة المعلومات والتقارير</p>
+                    </div>
+
+                    <form id="report-form" class="p-6 space-y-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <div>
+                                <label for="form-month" class="block text-xs font-bold text-slate-900 mb-1.5">شهر التقرير <span class="text-red-500">*</span></label>
+                                <select id="form-month" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                    <option value="2026-10">تشرين الأول (أكتوبر) 2026</option>
+                                    <option value="2026-11">تشرين الثاني (نوفمبر) 2026</option>
+                                    <option value="2026-12" selected>كانون الأول (ديسمبر) 2026</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="form-dept" class="block text-xs font-bold text-slate-900 mb-1.5">الدائرة المعنية <span class="text-red-500">*</span></label>
+                                <select id="form-dept" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-200 disabled:text-slate-600"></select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="form-title" class="block text-xs font-bold text-slate-900 mb-1.5">عنوان التقرير / النشاط الرئيسي <span class="text-red-500">*</span></label>
+                            <input type="text" id="form-title" required placeholder="مثال: توزيع السلل الغذائية الدورية في قطاع حماة الشمالي" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                            <div>
+                                <label for="form-beneficiaries" class="block text-xs font-bold text-slate-900 mb-1.5">عدد المستفيدين <span class="text-red-500">*</span></label>
+                                <input type="number" id="form-beneficiaries" min="0" required placeholder="0" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            </div>
+                            <div>
+                                <label for="form-completion" class="block text-xs font-bold text-slate-900 mb-1.5">نسبة الإنجاز (%) <span class="text-red-500">*</span></label>
+                                <input type="number" id="form-completion" min="0" max="100" required placeholder="100" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            </div>
+                            <div>
+                                <label for="form-status" class="block text-xs font-bold text-slate-900 mb-1.5">حالة التقرير <span class="text-red-500">*</span></label>
+                                <select id="form-status" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                    <option value="معتمد">معتمد</option>
+                                    <option value="قيد المراجعة">قيد المراجعة</option>
+                                    <option value="مكتمل">مكتمل</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="form-notes" class="block text-xs font-bold text-slate-900 mb-1.5">ملخص المخرجات والملاحظات</label>
+                            <textarea id="form-notes" rows="3" placeholder="أدخل تفاصيل الإنجازات أو التحديات أو التوصيات..." class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+                        </div>
+
+                        <div class="pt-2 flex justify-end gap-3 border-t border-slate-100">
+                            <button type="reset" class="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-50 transition">تفريغ الحقول</button>
+                            <button type="submit" class="px-6 py-2.5 rounded-lg brand-primary-bg hover:opacity-95 text-white text-sm font-bold shadow-md border-b-2 brand-accent-border transition">حفظ التقرير</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- القسم 4: إدارة الدوائر وحسابات المشاهدين والصلاحيات -->
+            <section id="tab-manage-depts" class="hidden space-y-6 no-print">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- نموذج إضافة حساب (دائرة أو مشاهد: مدير / ضيف) -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden lg:col-span-1 h-fit">
+                        <div class="brand-primary-bg text-white px-5 py-4 border-b-2 brand-accent-border">
+                            <h2 class="text-sm font-bold">إضافة حساب (دائرة أو مشاهد)</h2>
+                            <p class="text-[11px] brand-accent-text mt-0.5">أنشئ حساب دائرة بصلاحيات أو حساب مشاهد (مدير / ضيف)</p>
+                        </div>
+                        <form id="account-form" class="p-5 space-y-4">
+                            <div>
+                                <label for="acc-role" class="block text-xs font-bold text-slate-900 mb-1.5">نوع الحساب / الدور <span class="text-red-500">*</span></label>
+                                <select id="acc-role" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                    <option value="dept">حساب دائرة / قسم</option>
+                                    <option value="viewer_director">حساب مشاهد - مدير (اطلاع شامل)</option>
+                                    <option value="viewer_guest">حساب مشاهد - ضيف (اطلاع محدود / قراءة)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="acc-name" class="block text-xs font-bold text-slate-900 mb-1.5">الاسم الظاهر / اسم الدائرة <span class="text-red-500">*</span></label>
+                                <input type="text" id="acc-name" required placeholder="مثال: دائرة الشؤون القانونية أو السيد المدير" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            </div>
+
+                            <div>
+                                <label for="acc-username" class="block text-xs font-bold text-slate-900 mb-1.5">اسم المستخدم (بالإنجليزية) <span class="text-red-500">*</span></label>
+                                <input type="text" id="acc-username" required pattern="[a-zA-Z0-9_]+" title="أحرف إنجليزية وأرقام وشرطة سفلية فقط" placeholder="مثال: legal أو director2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-left focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            </div>
+
+                            <div>
+                                <label for="acc-password" class="block text-xs font-bold text-slate-900 mb-1.5">كلمة المرور <span class="text-red-500">*</span></label>
+                                <input type="text" id="acc-password" required minlength="3" placeholder="مثال: 1234" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            </div>
+
+                            <!-- صلاحيات الدائرة (تظهر عند اختيار حساب دائرة) -->
+                            <div id="dept-perms-box" class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+                                <p class="text-xs font-bold text-slate-800">صلاحيات الدائرة:</p>
+                                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                    <input type="checkbox" id="perm-can-add" checked class="rounded border-slate-300">
+                                    <span>إضافة تقارير ومعلومات جديدة</span>
+                                </label>
+                                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                    <input type="checkbox" id="perm-can-edit" checked class="rounded border-slate-300">
+                                    <span>تعديل التقارير الخاصة بالدائرة</span>
+                                </label>
+                                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                    <input type="checkbox" id="perm-can-delete" class="rounded border-slate-300">
+                                    <span>سحب / حذف التقارير</span>
+                                </label>
+                            </div>
+
+                            <button type="submit" class="w-full brand-primary-bg hover:opacity-95 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-md border-b-2 brand-accent-border transition">
+                                + حفظ الحساب والصلاحيات
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- جدول الحسابات والصلاحيات -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden lg:col-span-2">
+                        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                            <h2 class="text-sm font-bold text-slate-900">الحسابات الحالية وصلاحيات الإضافة والتعديل والسحب</h2>
+                            <span id="accounts-count-label" class="text-xs font-semibold text-slate-700 bg-white px-2.5 py-1 rounded-full border border-slate-200">0 حساب</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right text-xs sm:text-sm">
+                                <thead class="brand-primary-bg text-white text-xs border-b-2 brand-accent-border">
+                                    <tr>
+                                        <th class="py-3 px-3 font-bold">الاسم / الدائرة</th>
+                                        <th class="py-3 px-3 font-bold">الدور</th>
+                                        <th class="py-3 px-3 font-bold">الدخول</th>
+                                        <th class="py-3 px-3 font-bold">إضافة</th>
+                                        <th class="py-3 px-3 font-bold">تعديل</th>
+                                        <th class="py-3 px-3 font-bold">سحب/حذف</th>
+                                        <th class="py-3 px-3 font-bold">إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="accounts-table-body" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- القسم 5: إعدادات اللوغو والألوان من الداخل -->
+            <section id="tab-settings" class="hidden space-y-6 no-print">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- تخصيص اللوغو -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="brand-primary-bg text-white px-5 py-4 border-b-2 brand-accent-border">
+                            <h2 class="text-sm font-bold">إعدادات شعار المديرية (اللوغو)</h2>
+                            <p class="text-[11px] brand-accent-text mt-0.5">تحديث شعار المديرية في الترويسة، لوحة التحكم، والطباعة الرسمية</p>
+                        </div>
+                        <div class="p-6 space-y-5">
+                            <div class="flex items-center gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                                <div class="brand-logo-slot w-24 h-24 rounded-xl brand-primary-bg flex items-center justify-center border border-amber-400/50 shrink-0 overflow-hidden"></div>
+                                <div class="space-y-1">
+                                    <p class="text-xs font-bold text-slate-900">معاينة الشعار المعتمد حالياً</p>
+                                    <p class="text-[11px] text-slate-500">يُفضّل استخدام صورة PNG بخلفية شفافة أو عالية الدقة.</p>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-3">
+                                <label for="inner-logo-upload" class="cursor-pointer inline-flex items-center gap-2 brand-primary-bg hover:opacity-95 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition">
+                                    <span>رفع صورة لوغو جديدة (PNG / JPG)</span>
+                                </label>
+                                <input type="file" id="inner-logo-upload" accept="image/*" class="hidden">
+
+                                <button type="button" id="inner-logo-reset" class="px-4 py-2.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition">
+                                    استعادة الشعار الافتراضي
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- تخصيص الألوان -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="brand-primary-bg text-white px-5 py-4 border-b-2 brand-accent-border">
+                            <h2 class="text-sm font-bold">إعدادات ألوان النظام والهوية</h2>
+                            <p class="text-[11px] brand-accent-text mt-0.5">اختر ألوان الواجهة أو طبّق قالباً جاهزاً مع حفظ تلقائي</p>
+                        </div>
+                        <div class="p-6 space-y-5">
+                            <div>
+                                <p class="text-xs font-bold text-slate-800 mb-2">قوالب ألوان جاهزة:</p>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" data-preset="hama-official" class="preset-btn px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold hover:bg-slate-50">هوية حماة الرسمية</button>
+                                    <button type="button" data-preset="emerald-admin" class="preset-btn px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold hover:bg-slate-50">الأخضر الإداري</button>
+                                    <button type="button" data-preset="navy-formal" class="preset-btn px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold hover:bg-slate-50">الكحلي الرسمي</button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="color-primary" class="block text-xs font-bold text-slate-800 mb-1">اللون الأساسي (الترويسة والداكن)</label>
+                                    <input type="color" id="color-primary" value="#0f120f" class="w-full h-10 rounded cursor-pointer border border-slate-300 p-1 bg-white">
+                                </div>
+                                <div>
+                                    <label for="color-secondary" class="block text-xs font-bold text-slate-800 mb-1">اللون الثانوي (الأزرار والتفاصيل)</label>
+                                    <input type="color" id="color-secondary" value="#223026" class="w-full h-10 rounded cursor-pointer border border-slate-300 p-1 bg-white">
+                                </div>
+                                <div>
+                                    <label for="color-accent" class="block text-xs font-bold text-slate-800 mb-1">اللون المميز / الذهبي</label>
+                                    <input type="color" id="color-accent" value="#b8a369" class="w-full h-10 rounded cursor-pointer border border-slate-300 p-1 bg-white">
+                                </div>
+                                <div>
+                                    <label for="color-bg" class="block text-xs font-bold text-slate-800 mb-1">لون خلفية الصفحة</label>
+                                    <input type="color" id="color-bg" value="#f4f5f2" class="w-full h-10 rounded cursor-pointer border border-slate-300 p-1 bg-white">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                                <button type="button" id="btn-reset-theme" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition">استعادة الألوان الافتراضية</button>
+                                <button type="button" id="btn-save-theme" class="px-5 py-2 rounded-lg brand-primary-bg hover:opacity-95 text-white text-xs font-bold shadow-sm transition">حفظ الألوان</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- التذييل العادي -->
+        <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-600 no-print mt-auto">
+            <span class="font-bold text-slate-900">مديرية الشؤون الاجتماعية والعمل بحماة</span> &copy; 2026 - نظام التقارير الشهرية | جميع البيانات تُحفظ محلياً في متصفحك.
+        </footer>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'hama_social_affairs_reports_v3';
+        const ACCOUNTS_STORAGE_KEY = 'hama_social_affairs_accounts_v3';
+        const LOGO_STORAGE_KEY = 'hama_social_affairs_logo_uri_v1';
+        const THEME_STORAGE_KEY = 'hama_social_affairs_theme_v1';
+
+        const MONTHS = {
+            '2026-10': 'تشرين الأول 2026',
+            '2026-11': 'تشرين الثاني 2026',
+            '2026-12': 'كانون الأول 2026'
+        };
+
+        const DEFAULT_THEME = {
+            primary: '#0f120f',
+            secondary: '#223026',
+            accent: '#b8a369',
+            bg: '#f4f5f2'
+        };
+
+        const THEME_PRESETS = {
+            'hama-official': { primary: '#0f120f', secondary: '#223026', accent: '#b8a369', bg: '#f4f5f2' },
+            'emerald-admin': { primary: '#064e3b', secondary: '#047857', accent: '#d97706', bg: '#f0fdf4' },
+            'navy-formal': { primary: '#0f172a', secondary: '#1e3a8a', accent: '#eab308', bg: '#f8fafc' }
+        };
+
+        const DEFAULT_ACCOUNTS = [
+            { id: 'admin', name: 'مدير النظام (المديرية)', username: 'admin', password: 'admin', role: 'admin', dept: 'all', canAdd: true, canEdit: true, canDelete: true },
+            { id: 'director', name: 'السيد المدير (مشاهد شامل)', username: 'director', password: '123', role: 'viewer_director', dept: 'all', canAdd: false, canEdit: false, canDelete: false },
+            { id: 'guest', name: 'حساب ضيف (مشاهد)', username: 'guest', password: '123', role: 'viewer_guest', dept: 'all', canAdd: false, canEdit: false, canDelete: false },
+            { id: 'food', name: 'مكتب الأمن الغذائي', username: 'food', password: '123', role: 'dept', dept: 'food', canAdd: true, canEdit: true, canDelete: false },
+            { id: 'labor', name: 'دائرة العمل والتشغيل', username: 'labor', password: '123', role: 'dept', dept: 'labor', canAdd: true, canEdit: true, canDelete: false },
+            { id: 'social', name: 'دائرة الرعاية الاجتماعية', username: 'social', password: '123', role: 'dept', dept: 'social', canAdd: true, canEdit: false, canDelete: false },
+            { id: 'ngos', name: 'دائرة الجمعيات والمنظمات', username: 'ngos', password: '123', role: 'dept', dept: 'ngos', canAdd: true, canEdit: true, canDelete: true }
+        ];
+
+        const DEFAULT_REPORTS = [
+            { id: 'r-1', month: '2026-10', dept: 'food', title: 'توزيع السلل الغذائية الدورية - قطاع حماة', beneficiaries: 1450, completion: 96, status: 'معتمد', notes: 'تمت التغطية وفق الكشوف المعتمدة.' },
+            { id: 'r-2', month: '2026-10', dept: 'labor', title: 'تسجيل الباحثين عن عمل وتحديث قاعدة البيانات', beneficiaries: 420, completion: 90, status: 'مكتمل', notes: 'إدخال بيانات 420 متقدماً.' },
+            { id: 'r-3', month: '2026-11', dept: 'social', title: 'متابعة دور الرعاية والمساعدات النقدية', beneficiaries: 680, completion: 94, status: 'معتمد', notes: 'زيارات ميدانية لكافة المراكز.' },
+            { id: 'r-4', month: '2026-11', dept: 'ngos', title: 'تدقيق التقارير الفصلية للجمعيات الأهلية', beneficiaries: 310, completion: 88, status: 'قيد المراجعة', notes: 'بانتظار استكمال بعض المرفقات.' },
+            { id: 'r-5', month: '2026-12', dept: 'food', title: 'توزيع الخبز والمواد الإغاثية الشتوية', beneficiaries: 1820, completion: 100, status: 'معتمد', notes: 'إنجاز كامل للخطة الشهرية.' },
+            { id: 'r-6', month: '2026-12', dept: 'social', title: 'حملة الكساء الشتوي للأسر الأشد احتياجاً', beneficiaries: 950, completion: 95, status: 'مكتمل', notes: 'توزيع بالتنسيق مع المجالس المحلية.' }
+        ];
+
+        const EMBLEM_SVG = `
+            <svg viewBox="0 0 120 110" class="w-full h-full p-1.5" role="img" aria-label="شعار مديرية الشؤون الاجتماعية والعمل بحماة">
+                <polygon points="60,8 62.5,15.5 70.5,15.5 64,20 66.5,27.5 60,23 53.5,27.5 56,20 49.5,15.5 57.5,15.5" fill="#b8a369"/>
+                <polygon points="36,15 38,21 44.5,21 39.2,24.8 41.2,31 36,27.2 30.8,31 32.8,24.8 27.5,21 34,21" fill="#b8a369"/>
+                <polygon points="84,15 86,21 92.5,21 87.2,24.8 89.2,31 84,27.2 78.8,31 80.8,24.8 75.5,21 82,21" fill="#b8a369"/>
+                <path d="M54,32 C57,29 63,29 66,32 L68,42 L74,47 L69,68 L66,84 L60,78 L54,84 L51,68 L46,47 L52,42 Z" fill="#b8a369"/>
+                <path d="M52,44 L14,38 L22,47 L11,50 L25,57 L16,61 L33,66 L26,71 L47,70 Z" fill="#b8a369"/>
+                <path d="M68,44 L106,38 L98,47 L109,50 L95,57 L104,61 L87,66 L94,71 L73,70 Z" fill="#b8a369"/>
+                <path d="M52,82 L47,99 L55,95 L60,103 L65,95 L73,99 L68,82 Z" fill="#b8a369"/>
+            </svg>
+        `;
+
+        let accounts = [];
+        let reports = [];
+        let currentUser = null;
+        let monthlyChart = null;
+        let deptChart = null;
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                success: 'bg-emerald-800 border-emerald-500 text-white',
+                error: 'bg-red-800 border-red-500 text-white',
+                info: 'bg-slate-900 border-amber-400 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `px-4 py-3 rounded-xl shadow-lg border-r-4 text-xs font-bold transition ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        function showConfirm(title, message) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirm-modal');
+                const okBtn = document.getElementById('confirm-ok');
+                const cancelBtn = document.getElementById('confirm-cancel');
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-message').textContent = message;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    okBtn.removeEventListener('click', onOk);
+                    cancelBtn.removeEventListener('click', onCancel);
+                    resolve(result);
+                };
+                const onOk = () => cleanup(true);
+                const onCancel = () => cleanup(false);
+                okBtn.addEventListener('click', onOk);
+                cancelBtn.addEventListener('click', onCancel);
+            });
+        }
+
+        function applyTheme(themeObj) {
+            const t = { ...DEFAULT_THEME, ...(themeObj || {}) };
+            document.documentElement.style.setProperty('--brand-primary', t.primary);
+            document.documentElement.style.setProperty('--brand-secondary', t.secondary);
+            document.documentElement.style.setProperty('--brand-accent', t.accent);
+            document.documentElement.style.setProperty('--brand-bg', t.bg);
+
+            const pInput = document.getElementById('color-primary');
+            const sInput = document.getElementById('color-secondary');
+            const aInput = document.getElementById('color-accent');
+            const bInput = document.getElementById('color-bg');
+            if (pInput) pInput.value = t.primary;
+            if (sInput) sInput.value = t.secondary;
+            if (aInput) aInput.value = t.accent;
+            if (bInput) bInput.value = t.bg;
+        }
+
+        function loadAndApplyTheme() {
+            try {
+                const raw = localStorage.getItem(THEME_STORAGE_KEY);
+                applyTheme(raw ? JSON.parse(raw) : DEFAULT_THEME);
+            } catch (e) {
+                applyTheme(DEFAULT_THEME);
+            }
+        }
+
+        function saveCurrentTheme() {
+            const themeObj = {
+                primary: document.getElementById('color-primary').value || DEFAULT_THEME.primary,
+                secondary: document.getElementById('color-secondary').value || DEFAULT_THEME.secondary,
+                accent: document.getElementById('color-accent').value || DEFAULT_THEME.accent,
+                bg: document.getElementById('color-bg').value || DEFAULT_THEME.bg
+            };
+            try {
+                localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(themeObj));
+            } catch (e) {}
+            applyTheme(themeObj);
+            refreshUI();
+            showToast('تم حفظ ألوان النظام بنجاح.', 'success');
+        }
+
+        function renderBrandLogos() {
+            let customLogo = '';
+            try {
+                customLogo = localStorage.getItem(LOGO_STORAGE_KEY) || '';
+            } catch (e) {
+                customLogo = '';
+            }
+            document.querySelectorAll('.brand-logo-slot').forEach(slot => {
+                if (customLogo) {
+                    slot.innerHTML = `<img src="${customLogo}" alt="شعار مديرية الشؤون الاجتماعية والعمل بحماة" class="w-full h-full object-contain">`;
+                } else {
+                    slot.innerHTML = EMBLEM_SVG;
+                }
+            });
+        }
+
+        function loadAccounts() {
+            try {
+                const raw = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+                accounts = raw ? JSON.parse(raw) : [...DEFAULT_ACCOUNTS];
+            } catch (e) {
+                accounts = [...DEFAULT_ACCOUNTS];
+            }
+        }
+
+        function saveAccounts() {
+            try {
+                localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+            } catch (e) {
+                showToast('تعذر حفظ الحسابات محلياً.', 'error');
+            }
+        }
+
+        function loadReports() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                reports = raw ? JSON.parse(raw) : [...DEFAULT_REPORTS];
+            } catch (e) {
+                reports = [...DEFAULT_REPORTS];
+            }
+        }
+
+        function saveReports() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
+            } catch (e) {
+                showToast('تعذر حفظ التقارير محلياً.', 'error');
+            }
+        }
+
+        function getDeptAccounts() {
+            return accounts.filter(a => a.role === 'dept');
+        }
+
+        function getAccountName(deptId) {
+            const found = accounts.find(a => a.id === deptId || a.dept === deptId);
+            return found ? found.name : deptId;
+        }
+
+        function getRoleLabel(role) {
+            if (role === 'admin') return 'مدير النظام';
+            if (role === 'viewer_director') return 'مشاهد - مدير';
+            if (role === 'viewer_guest') return 'مشاهد - ضيف';
+            return 'دائرة / قسم';
+        }
+
+        function canUserViewAllDepts(user) {
+            if (!user) return false;
+            return user.role === 'admin' || user.role === 'viewer_director' || user.role === 'viewer_guest';
+        }
+
+        function canUserAddReport(user) {
+            if (!user) return false;
+            if (user.role === 'admin') return true;
+            if (user.role === 'dept') return Boolean(user.canAdd);
+            return false;
+        }
+
+        function canUserEditReport(user, report) {
+            if (!user || !report) return false;
+            if (user.role === 'admin') return true;
+            if (user.role === 'dept') return Boolean(user.canEdit) && report.dept === user.dept;
+            return false;
+        }
+
+        function canUserDeleteReport(user, report) {
+            if (!user || !report) return false;
+            if (user.role === 'admin') return true;
+            if (user.role === 'dept') return Boolean(user.canDelete) && report.dept === user.dept;
+            return false;
+        }
+
+        function populateDeptSelects() {
+            const filterDept = document.getElementById('filter-dept');
+            const formDept = document.getElementById('form-dept');
+            const editDept = document.getElementById('edit-dept');
+            const deptList = getDeptAccounts();
+
+            if (filterDept) {
+                const prevFilter = filterDept.value;
+                filterDept.innerHTML = '<option value="all">كافة الدوائر والأقسام</option>';
+                deptList.forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = d.dept;
+                    opt.textContent = d.name;
+                    filterDept.appendChild(opt);
+                });
+                if ([...filterDept.options].some(o => o.value === prevFilter)) {
+                    filterDept.value = prevFilter;
+                }
+            }
+
+            if (formDept) {
+                formDept.innerHTML = '';
+                deptList.forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = d.dept;
+                    opt.textContent = d.name;
+                    formDept.appendChild(opt);
+                });
+
+                if (currentUser && currentUser.role === 'dept') {
+                    formDept.value = currentUser.dept;
+                    formDept.disabled = true;
+                } else {
+                    formDept.disabled = false;
+                }
+            }
+
+            if (editDept) {
+                editDept.innerHTML = '';
+                deptList.forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = d.dept;
+                    opt.textContent = d.name;
+                    editDept.appendChild(opt);
+                });
+                editDept.disabled = !(currentUser && currentUser.role === 'admin');
+            }
+        }
+
+        function renderDemoCreds() {
+            const tbody = document.getElementById('demo-creds-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = accounts.map(a => `
+                <tr class="cursor-pointer hover:bg-amber-50 transition" data-user="${a.username}" data-pass="${a.password}">
+                    <td class="py-1.5 px-2 font-semibold text-slate-900">${a.name} <span class="text-[10px] text-slate-500">(${getRoleLabel(a.role)})</span></td>
+                    <td class="py-1.5 px-2 font-mono text-slate-700">${a.username}</td>
+                    <td class="py-1.5 px-2 font-mono text-slate-600">${a.password}</td>
+                </tr>
+            `).join('');
+
+            tbody.querySelectorAll('tr').forEach(tr => {
+                tr.addEventListener('click', () => {
+                    document.getElementById('login-username').value = tr.dataset.user || '';
+                    document.getElementById('login-password').value = tr.dataset.pass || '';
+                    showToast('تمت تعبئة بيانات الدخول التجريبية.', 'info');
+                });
+            });
+        }
+
+        function updatePermissionsUI() {
+            if (!currentUser) return;
+            const isAdmin = currentUser.role === 'admin';
+            const canAdd = canUserAddReport(currentUser);
+
+            document.getElementById('tab-btn-manage-depts').classList.toggle('hidden', !isAdmin);
+            document.getElementById('tab-btn-settings').classList.toggle('hidden', !isAdmin);
+            document.getElementById('tab-btn-new-report').classList.toggle('hidden', !canAdd);
+            document.getElementById('filter-dept-wrapper').classList.toggle('hidden', !canUserViewAllDepts(currentUser));
+
+            document.getElementById('perm-role-badge').textContent = `${currentUser.name} — ${getRoleLabel(currentUser.role)}`;
+
+            const caps = [];
+            caps.push(canUserViewAllDepts(currentUser) ? '• عرض كافة الدوائر' : `• عرض دائرة: ${currentUser.name}`);
+            caps.push(canAdd ? '• إضافة تقارير: مسموح' : '• إضافة تقارير: غير مسموح');
+            if (currentUser.role === 'admin') {
+                caps.push('• تعديل وسحب كافة التقارير: مسموح');
+            } else if (currentUser.role === 'dept') {
+                caps.push(currentUser.canEdit ? '• تعديل تقارير الدائرة: مسموح' : '• تعديل تقارير الدائرة: غير مسموح');
+                caps.push(currentUser.canDelete ? '• سحب/حذف تقارير الدائرة: مسموح' : '• سحب/حذف تقارير الدائرة: غير مسموح');
+            } else {
+                caps.push('• تعديل أو سحب: غير مسموح (وضع مشاهدة)');
+            }
+            document.getElementById('perm-caps-list').innerHTML = caps.map(c => `<span>${c}</span>`).join('');
+        }
+
+        function getAccessibleReports() {
+            if (!currentUser) return [];
+            const monthVal = document.getElementById('filter-month').value;
+            const deptVal = document.getElementById('filter-dept').value;
+            const searchVal = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+
+            return reports.filter(r => {
+                if (!canUserViewAllDepts(currentUser) && r.dept !== currentUser.dept) return false;
+                if (monthVal !== 'all' && r.month !== monthVal) return false;
+                if (canUserViewAllDepts(currentUser) && deptVal !== 'all' && r.dept !== deptVal) return false;
+                if (searchVal) {
+                    const hay = `${r.title} ${r.notes || ''} ${getAccountName(r.dept)}`.toLowerCase();
+                    if (!hay.includes(searchVal)) return false;
+                }
+                return true;
+            });
+        }
+
+        function updateKPIs(data) {
+            const total = data.length;
+            const beneficiaries = data.reduce((sum, r) => sum + Number(r.beneficiaries || 0), 0);
+            const avgCompletion = total
+                ? Math.round(data.reduce((sum, r) => sum + Number(r.completion || 0), 0) / total)
+                : 0;
+            const approved = data.filter(r => r.status === 'معتمد' || r.status === 'مكتمل').length;
+
+            document.getElementById('kpi-total-reports').textContent = total.toLocaleString('ar-SY');
+            document.getElementById('kpi-total-beneficiaries').textContent = beneficiaries.toLocaleString('ar-SY');
+            document.getElementById('kpi-avg-completion').textContent = `${avgCompletion}%`;
+            document.getElementById('kpi-approved-reports').textContent = approved.toLocaleString('ar-SY');
+        }
+
+        function openEditReportModal(reportId) {
+            const target = reports.find(r => r.id === reportId);
+            if (!target || !canUserEditReport(currentUser, target)) {
+                showToast('ليست لديك صلاحية تعديل هذا التقرير.', 'error');
+                return;
+            }
+            populateDeptSelects();
+            document.getElementById('edit-report-id').value = target.id;
+            document.getElementById('edit-month').value = target.month;
+            document.getElementById('edit-dept').value = target.dept;
+            document.getElementById('edit-title').value = target.title;
+            document.getElementById('edit-beneficiaries').value = target.beneficiaries;
+            document.getElementById('edit-completion').value = target.completion;
+            document.getElementById('edit-status').value = target.status;
+            document.getElementById('edit-notes').value = target.notes || '';
+
+            const modal = document.getElementById('edit-report-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditReportModal() {
+            const modal = document.getElementById('edit-report-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderReportsTable(data) {
+            const tbody = document.getElementById('reports-table-body');
+            const emptyState = document.getElementById('empty-state');
+            const countLabel = document.getElementById('reports-count-label');
+            if (!tbody) return;
+
+            countLabel.textContent = `${data.length} تقرير`;
+            if (!data.length) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            const statusBadge = (status) => {
+                if (status === 'معتمد') return 'bg-emerald-100 text-emerald-800';
+                if (status === 'مكتمل') return 'bg-sky-100 text-sky-800';
+                return 'bg-amber-100 text-amber-800';
+            };
+
+            tbody.innerHTML = data.map(r => {
+                const allowEdit = canUserEditReport(currentUser, r);
+                const allowDelete = canUserDeleteReport(currentUser, r);
+                const actionButtons = [];
+                if (allowEdit) {
+                    actionButtons.push(`<button type="button" data-edit-report="${r.id}" class="text-xs font-bold text-sky-700 hover:text-sky-900 hover:underline">تعديل</button>`);
+                }
+                if (allowDelete) {
+                    actionButtons.push(`<button type="button" data-delete-report="${r.id}" class="text-xs font-bold text-red-600 hover:text-red-800 hover:underline">سحب</button>`);
+                }
+                if (!actionButtons.length) {
+                    actionButtons.push(`<span class="text-[11px] text-slate-400">عرض فقط</span>`);
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 whitespace-nowrap font-semibold text-slate-900">${MONTHS[r.month] || r.month}</td>
+                        <td class="py-3 px-4 whitespace-nowrap text-slate-700 font-semibold">${getAccountName(r.dept)}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-bold text-slate-900">${r.title}</div>
+                            ${r.notes ? `<div class="text-xs text-slate-500 mt-0.5">${r.notes}</div>` : ''}
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap font-bold">${Number(r.beneficiaries || 0).toLocaleString('ar-SY')}</td>
+                        <td class="py-3 px-4 whitespace-nowrap font-bold text-amber-700">${Number(r.completion || 0)}%</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${statusBadge(r.status)}">${r.status}</span>
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap no-print">
+                            <div class="flex items-center gap-3">${actionButtons.join('')}</div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tbody.querySelectorAll('[data-edit-report]').forEach(btn => {
+                btn.addEventListener('click', () => openEditReportModal(btn.getAttribute('data-edit-report')));
+            });
+
+            tbody.querySelectorAll('[data-delete-report]').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = btn.getAttribute('data-delete-report');
+                    const target = reports.find(item => item.id === id);
+                    if (!target || !canUserDeleteReport(currentUser, target)) {
+                        showToast('ليست لديك صلاحية سحب هذا التقرير.', 'error');
+                        return;
+                    }
+                    const ok = await showConfirm('سحب تقرير', 'هل أنت متأكد من سحب وحذف هذا التقرير الشهري؟');
+                    if (!ok) return;
+                    reports = reports.filter(item => item.id !== id);
+                    saveReports();
+                    refreshUI();
+                    showToast('تم سحب التقرير بنجاح.', 'success');
+                });
+            });
+        }
+
+        function renderAccountsTable() {
+            const tbody = document.getElementById('accounts-table-body');
+            const label = document.getElementById('accounts-count-label');
+            if (!tbody) return;
+            label.textContent = `${accounts.length} حساب`;
+
+            tbody.innerHTML = accounts.map(acc => {
+                const isProtected = acc.role === 'admin';
+                const isDept = acc.role === 'dept';
+                const canDeleteAcc = !isProtected && acc.id !== currentUser?.id;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-3 font-bold text-slate-900">${acc.name}</td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-800">${getRoleLabel(acc.role)}</span>
+                        </td>
+                        <td class="py-3 px-3 font-mono text-xs text-slate-600">${acc.username} / ${acc.password}</td>
+                        <td class="py-3 px-3 text-center">
+                            ${isDept ? `<input type="checkbox" data-acc-perm="${acc.id}" data-perm="canAdd" ${acc.canAdd ? 'checked' : ''} class="rounded border-slate-300 cursor-pointer">` : (isProtected ? '✓' : '—')}
+                        </td>
+                        <td class="py-3 px-3 text-center">
+                            ${isDept ? `<input type="checkbox" data-acc-perm="${acc.id}" data-perm="canEdit" ${acc.canEdit ? 'checked' : ''} class="rounded border-slate-300 cursor-pointer">` : (isProtected ? '✓' : '—')}
+                        </td>
+                        <td class="py-3 px-3 text-center">
+                            ${isDept ? `<input type="checkbox" data-acc-perm="${acc.id}" data-perm="canDelete" ${acc.canDelete ? 'checked' : ''} class="rounded border-slate-300 cursor-pointer">` : (isProtected ? '✓' : '—')}
+                        </td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            ${canDeleteAcc
+                                ? `<button type="button" data-delete-acc="${acc.id}" class="text-xs font-bold text-red-600 hover:text-red-800 hover:underline">حذف</button>`
+                                : `<span class="text-[11px] text-slate-400">أساسي</span>`}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tbody.querySelectorAll('[data-acc-perm]').forEach(chk => {
+                chk.addEventListener('change', () => {
+                    const accId = chk.getAttribute('data-acc-perm');
+                    const permKey = chk.getAttribute('data-perm');
+                    const targetAcc = accounts.find(a => a.id === accId);
+                    if (!targetAcc) return;
+                    targetAcc[permKey] = chk.checked;
+                    saveAccounts();
+                    renderAccountsTable();
+                    refreshUI();
+                    showToast('تم تحديث صلاحيات الدائرة.', 'success');
+                });
+            });
+
+            tbody.querySelectorAll('[data-delete-acc]').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = btn.getAttribute('data-delete-acc');
+                    const ok = await showConfirm('حذف حساب', 'هل أنت متأكد من حذف هذا الحساب؟');
+                    if (!ok) return;
+                    accounts = accounts.filter(a => a.id !== id);
+                    saveAccounts();
+                    populateDeptSelects();
+                    renderDemoCreds();
+                    renderAccountsTable();
+                    refreshUI();
+                    showToast('تم حذف الحساب بنجاح.', 'success');
+                });
+            });
+        }
+
+        function renderCharts(data) {
+            const monthKeys = Object.keys(MONTHS);
+            const monthTotals = monthKeys.map(m =>
+                data.filter(r => r.month === m).reduce((sum, r) => sum + Number(r.beneficiaries || 0), 0)
+            );
+
+            const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--brand-primary').trim() || '#0f120f';
+            const secondaryColor = getComputedStyle(document.documentElement).getPropertyValue('--brand-secondary').trim() || '#223026';
+            const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--brand-accent').trim() || '#b8a369';
+
+            const ctxMonthly = document.getElementById('chart-monthly').getContext('2d');
+            if (monthlyChart) monthlyChart.destroy();
+            monthlyChart = new Chart(ctxMonthly, {
+                type: 'bar',
+                data: {
+                    labels: monthKeys.map(m => MONTHS[m]),
+                    datasets: [{
+                        label: 'عدد المستفيدين',
+                        data: monthTotals,
+                        backgroundColor: [primaryColor, secondaryColor, accentColor],
+                        borderRadius: 6,
+                        barPercentage: 0.55
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { font: { family: 'Cairo' } } },
+                        x: { ticks: { font: { family: 'Cairo', weight: 'bold' } } }
+                    }
+                }
+            });
+
+            const deptAccounts = getDeptAccounts();
+            const deptKeys = canUserViewAllDepts(currentUser)
+                ? deptAccounts.map(d => d.dept)
+                : (currentUser?.dept ? [currentUser.dept] : []);
+
+            const deptTotals = deptKeys.map(d =>
+                data.filter(r => r.dept === d).reduce((sum, r) => sum + Number(r.beneficiaries || 0), 0)
+            );
+
+            const ctxDept = document.getElementById('chart-dept').getContext('2d');
+            if (deptChart) deptChart.destroy();
+            deptChart = new Chart(ctxDept, {
+                type: 'doughnut',
+                data: {
+                    labels: deptKeys.map(d => getAccountName(d)),
+                    datasets: [{
+                        data: deptTotals,
+                        backgroundColor: [primaryColor, accentColor, secondaryColor, '#0284c7', '#65a30d', '#9333ea', '#e11d48', '#475569'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { font: { family: 'Cairo', size: 11 }, padding: 12 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function refreshUI() {
+            if (!currentUser) return;
+            updatePermissionsUI();
+            const filtered = getAccessibleReports();
+            updateKPIs(filtered);
+            renderReportsTable(filtered);
+            renderCharts(filtered);
+
+            const monthLabel = document.getElementById('filter-month').selectedOptions[0]?.textContent || '';
+            const deptLabel = canUserViewAllDepts(currentUser)
+                ? (document.getElementById('filter-dept').selectedOptions[0]?.textContent || '')
+                : getAccountName(currentUser.dept);
+            document.getElementById('print-date').textContent = new Date().toLocaleDateString('ar-SY');
+            document.getElementById('print-user').textContent = currentUser.name;
+            document.getElementById('print-scope').textContent = `${deptLabel} - ${monthLabel}`;
+        }
+
+        function exportCSV() {
+            const data = getAccessibleReports();
+            if (!data.length) {
+                showToast('لا توجد بيانات لتصديرها.', 'info');
+                return;
+            }
+            const headers = ['الشهر', 'الدائرة', 'العنوان', 'المستفيدون', 'نسبة الإنجاز', 'الحالة', 'الملاحظات'];
+            const rows = data.map(r => [
+                MONTHS[r.month] || r.month,
+                getAccountName(r.dept),
+                r.title,
+                r.beneficiaries,
+                `${r.completion}%`,
+                r.status,
+                r.notes || ''
+            ]);
+            const csvContent = '\uFEFF' + [headers, ...rows]
+                .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `hama-reports-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تصدير ملف CSV بنجاح.', 'success');
+        }
+
+        function switchTab(tabName) {
+            if ((tabName === 'manage-depts' || tabName === 'settings') && currentUser?.role !== 'admin') return;
+            if (tabName === 'new-report' && !canUserAddReport(currentUser)) return;
+
+            document.querySelectorAll('main > section[id^="tab-"]').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabName}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const active = btn.dataset.tab === tabName;
+                btn.classList.toggle('logo-tint-surface', active);
+                btn.classList.toggle('text-slate-900', active);
+                btn.classList.toggle('border', active);
+                btn.classList.toggle('brand-accent-border', active);
+                btn.classList.toggle('text-slate-700', !active);
+            });
+
+            const filterBar = document.getElementById('filter-bar');
+            filterBar.classList.toggle('hidden', tabName === 'new-report' || tabName === 'manage-depts' || tabName === 'settings');
+            if (tabName === 'manage-depts') renderAccountsTable();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadAndApplyTheme();
+            renderBrandLogos();
+            loadAccounts();
+            loadReports();
+            populateDeptSelects();
+            renderDemoCreds();
+
+            document.getElementById('toggle-demo-creds').addEventListener('click', () => {
+                document.getElementById('demo-creds-box').classList.toggle('hidden');
+            });
+
+            document.getElementById('login-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const username = document.getElementById('login-username').value.trim();
+                const password = document.getElementById('login-password').value;
+
+                const matched = accounts.find(a => a.username === username && a.password === password);
+                if (!matched) {
+                    showToast('اسم المستخدم أو كلمة المرور غير صحيحة.', 'error');
+                    return;
+                }
+
+                currentUser = { ...matched };
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('app-screen').classList.remove('hidden');
+                document.getElementById('current-user-badge').textContent = `${currentUser.name} (${getRoleLabel(currentUser.role)})`;
+
+                populateDeptSelects();
+                switchTab('dashboard');
+                refreshUI();
+                showToast(`مرحباً بك، ${currentUser.name}`, 'success');
+            });
+
+            document.getElementById('btn-logout').addEventListener('click', () => {
+                currentUser = null;
+                document.getElementById('login-form').reset();
+                document.getElementById('app-screen').classList.add('hidden');
+                document.getElementById('login-screen').classList.remove('hidden');
+            });
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            ['filter-month', 'filter-dept', 'filter-search'].forEach(id => {
+                document.getElementById(id).addEventListener('input', refreshUI);
+            });
+            document.getElementById('btn-reset-filters').addEventListener('click', () => {
+                document.getElementById('filter-month').value = 'all';
+                document.getElementById('filter-dept').value = 'all';
+                document.getElementById('filter-search').value = '';
+                refreshUI();
+            });
+            document.getElementById('btn-reset-demo').addEventListener('click', async () => {
+                const ok = await showConfirm('استعادة البيانات التجريبية', 'سيتم استبدال التقارير الحالية بالبيانات الافتراضية. هل تريد المتابعة؟');
+                if (!ok) return;
+                reports = [...DEFAULT_REPORTS];
+                saveReports();
+                refreshUI();
+                showToast('تمت استعادة البيانات التجريبية.', 'success');
+            });
+
+            document.getElementById('report-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (!canUserAddReport(currentUser)) {
+                    showToast('ليست لديك صلاحية إضافة تقارير جديدة.', 'error');
+                    return;
+                }
+
+                const deptId = currentUser.role === 'admin'
+                    ? document.getElementById('form-dept').value
+                    : currentUser.dept;
+
+                const newReport = {
+                    id: `r-${Date.now()}`,
+                    month: document.getElementById('form-month').value,
+                    dept: deptId,
+                    title: document.getElementById('form-title').value.trim(),
+                    beneficiaries: Number(document.getElementById('form-beneficiaries').value || 0),
+                    completion: Number(document.getElementById('form-completion').value || 0),
+                    status: document.getElementById('form-status').value,
+                    notes: document.getElementById('form-notes').value.trim()
+                };
+
+                reports.unshift(newReport);
+                saveReports();
+                e.target.reset();
+                populateDeptSelects();
+                switchTab('reports');
+                refreshUI();
+                showToast('تم حفظ التقرير الشهري بنجاح.', 'success');
+            });
+
+            document.getElementById('close-edit-modal').addEventListener('click', closeEditReportModal);
+            document.getElementById('cancel-edit-modal').addEventListener('click', closeEditReportModal);
+            document.getElementById('edit-report-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const id = document.getElementById('edit-report-id').value;
+                const idx = reports.findIndex(r => r.id === id);
+                if (idx === -1 || !canUserEditReport(currentUser, reports[idx])) {
+                    showToast('تعذر حفظ التعديل أو الصلاحية غير متاحة.', 'error');
+                    return;
+                }
+
+                reports[idx] = {
+                    ...reports[idx],
+                    month: document.getElementById('edit-month').value,
+                    dept: currentUser.role === 'admin' ? document.getElementById('edit-dept').value : reports[idx].dept,
+                    title: document.getElementById('edit-title').value.trim(),
+                    beneficiaries: Number(document.getElementById('edit-beneficiaries').value || 0),
+                    completion: Number(document.getElementById('edit-completion').value || 0),
+                    status: document.getElementById('edit-status').value,
+                    notes: document.getElementById('edit-notes').value.trim()
+                };
+                saveReports();
+                closeEditReportModal();
+                refreshUI();
+                showToast('تم تحديث التقرير بنجاح.', 'success');
+            });
+
+            const accRoleSelect = document.getElementById('acc-role');
+            const deptPermsBox = document.getElementById('dept-perms-box');
+            accRoleSelect.addEventListener('change', () => {
+                deptPermsBox.classList.toggle('hidden', accRoleSelect.value !== 'dept');
+            });
+
+            document.getElementById('account-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (currentUser?.role !== 'admin') return;
+
+                const role = accRoleSelect.value;
+                const name = document.getElementById('acc-name').value.trim();
+                const username = document.getElementById('acc-username').value.trim().toLowerCase();
+                const password = document.getElementById('acc-password').value;
+
+                if (accounts.some(a => a.username === username || a.id === username)) {
+                    showToast('اسم المستخدم أو المعرف مستخدم مسبقاً.', 'error');
+                    return;
+                }
+
+                const newAcc = {
+                    id: username,
+                    name,
+                    username,
+                    password,
+                    role,
+                    dept: role === 'dept' ? username : 'all',
+                    canAdd: role === 'dept' ? document.getElementById('perm-can-add').checked : false,
+                    canEdit: role === 'dept' ? document.getElementById('perm-can-edit').checked : false,
+                    canDelete: role === 'dept' ? document.getElementById('perm-can-delete').checked : false
+                };
+
+                accounts.push(newAcc);
+                saveAccounts();
+                e.target.reset();
+                deptPermsBox.classList.remove('hidden');
+                populateDeptSelects();
+                renderDemoCreds();
+                renderAccountsTable();
+                refreshUI();
+                showToast('تمت إضافة الحساب وحفظ الصلاحيات بنجاح.', 'success');
+            });
+
+            document.getElementById('inner-logo-upload').addEventListener('change', (e) => {
+                if (currentUser?.role !== 'admin') return;
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        localStorage.setItem(LOGO_STORAGE_KEY, String(reader.result || ''));
+                        renderBrandLogos();
+                        showToast('تم تحديث شعار المديرية بنجاح.', 'success');
+                    } catch (err) {
+                        showToast('تعذر حفظ الصورة محلياً (قد يكون حجم الملف كبيراً).', 'error');
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+
+            document.getElementById('inner-logo-reset').addEventListener('click', () => {
+                if (currentUser?.role !== 'admin') return;
+                try {
+                    localStorage.removeItem(LOGO_STORAGE_KEY);
+                } catch (err) {}
+                renderBrandLogos();
+                showToast('تمت استعادة الشعار الافتراضي.', 'info');
+            });
+
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (currentUser?.role !== 'admin') return;
+                    const preset = THEME_PRESETS[btn.dataset.preset];
+                    if (!preset) return;
+                    applyTheme(preset);
+                    try {
+                        localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(preset));
+                    } catch (err) {}
+                    refreshUI();
+                    showToast('تم تطبيق قالب الألوان.', 'success');
+                });
+            });
+
+            document.getElementById('btn-save-theme').addEventListener('click', () => {
+                if (currentUser?.role !== 'admin') return;
+                saveCurrentTheme();
+            });
+
+            document.getElementById('btn-reset-theme').addEventListener('click', () => {
+                if (currentUser?.role !== 'admin') return;
+                applyTheme(DEFAULT_THEME);
+                try {
+                    localStorage.removeItem(THEME_STORAGE_KEY);
+                } catch (err) {}
+                refreshUI();
+                showToast('تمت استعادة الألوان الافتراضية.', 'info');
+            });
+
+            document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+            document.getElementById('btn-print').addEventListener('click', () => {
+                refreshUI();
+                window.print();
+            });
+        });
+    </script>
+</body>
+</html>
